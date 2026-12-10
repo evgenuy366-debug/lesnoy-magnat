@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#b8d78a">
+<meta name="description" content="Лесной магнат — мобильная игра про лес, пилораму и развитие своей мастерской.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Лесной магнат">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Лесной магнат — мобильная игра</title>
+<style>
+:root{--ink:#243326;--cream:#fff4d8;--green:#238c43;--gold:#ffca45}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b8d78a;font-family:Inter,system-ui,-apple-system,Arial,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100dvh}
+.hud{position:fixed;inset:0;pointer-events:none;color:var(--ink)}
+.top{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.pill{background:rgba(255,248,225,.94);border:2px solid rgba(111,83,37,.25);border-radius:18px;padding:9px 13px;box-shadow:0 4px 0 rgba(87,66,34,.16);font-weight:900;font-size:clamp(14px,4vw,18px);display:flex;align-items:center;gap:7px;white-space:nowrap}
+#money{color:#267b36}#wood{color:#9a5a25}
+.brand{font-size:12px;letter-spacing:1px;color:#527347;font-weight:1000}
+.objective{position:absolute;top:calc(env(safe-area-inset-top) + 66px);left:50%;transform:translateX(-50%);background:rgba(255,248,225,.88);border-radius:14px;padding:7px 12px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 3px 0 #0002}
+.bottom{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 15px);left:15px;right:15px;display:flex;justify-content:space-between;align-items:end}
+.joy{width:116px;height:116px;border-radius:50%;background:#ffffff55;border:3px solid #fff9;position:relative;pointer-events:auto;box-shadow:0 4px 12px #35472b33}
+.stick{position:absolute;width:48px;height:48px;border-radius:50%;background:linear-gradient(#fff,#d7e8c8);border:3px solid #7d9d68;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 3px 0 #0002}
+.actions{display:flex;flex-direction:column;gap:9px;align-items:center;pointer-events:auto}
+.action{border:0;border-radius:50%;width:70px;height:70px;background:linear-gradient(#ffdf65,#efa928);box-shadow:0 5px 0 #a96d1e,0 8px 14px #0003;color:#573a13;font-size:27px;font-weight:1000}
+.action:active{transform:translateY(3px);box-shadow:0 2px 0 #a96d1e}
+.small{font-size:10px;font-weight:900;color:#fff;text-shadow:0 2px 3px #34442b}
+.toast{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);font-weight:1000;font-size:26px;color:white;text-shadow:0 3px 0 #70451f,0 5px 12px #0008;opacity:0;transition:opacity .2s;white-space:nowrap}
+.shop{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 112px);pointer-events:auto;border:0;border-radius:13px;background:#fff2cf;padding:8px 10px;font-weight:900;color:#5a4722;box-shadow:0 3px 0 #b9a16d}
+.modal{position:fixed;inset:0;background:#1c2b1c99;display:none;align-items:center;justify-content:center;padding:22px;pointer-events:auto}
+.panel{width:min(360px,100%);background:#fff5d9;border-radius:22px;padding:20px;box-shadow:0 8px 0 #7a613a;text-align:center;color:#30412c}
+.panel h2{margin:0 0 8px}.panel p{font-size:13px;color:#617052}
+.upgrade{width:100%;border:0;border-radius:13px;padding:12px;margin:6px 0;background:#d8edbd;font-weight:900;color:#2d5a31}
+.close{margin-top:8px;border:0;background:#e8d7b1;padding:10px 20px;border-radius:12px;font-weight:900}
+@media(min-width:700px){.bottom{max-width:650px;margin:auto;left:0;right:0}.top{max-width:700px;margin:auto;left:0;right:0}.objective{top:80px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">
+ <div class="top">
+  <div class="pill"><span>💰</span><span id="money">0</span><span class="brand">МОНЕТЫ</span></div>
+  <div class="pill"><span>🪵</span><span id="wood">0/5</span></div>
+ </div>
+ <div class="objective" id="objective">Собери деревья в лесу → отнеси на пилораму</div>
+ <button class="shop" id="shop">🛠 Улучшения</button>
+ <div class="toast" id="toast">+1 🪵</div>
+ <div class="bottom">
+  <div class="joy" id="joy"><div class="stick" id="stick"></div></div>
+  <div class="actions"><button class="action" id="act">🪓</button><div class="small" id="actLabel">РУБИТЬ / СДАТЬ</div></div>
+ </div>
+</div>
+<div class="modal" id="modal"><div class="panel">
+ <h2>🌲 Лесная мастерская</h2><p>Развивай своё лесное дело. Улучшения сохраняются в этой игре.</p>
+ <button class="upgrade" id="capUp">🎒 Больше места — <span id="capCost">25</span> монет</button>
+ <button class="upgrade" id="speedUp">👟 Быстрее ходить — <span id="speedCost">30</span> монет</button>
+ <button class="upgrade" id="axeUp">🪓 Быстрее рубить — <span id="axeCost">35</span> монет</button>
+ <button class="close" id="close">Продолжить игру</button>
+ </div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const moneyEl=document.getElementById('money'),woodEl=document.getElementById('wood'),toastEl=document.getElementById('toast');
+let W=0,H=0,dpr=1,cam={x:0,y:0};
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const world={w:1800,h:1800};
+const player={x:900,y:930,r:17,wood:0,cap:5,speed:190,axe:1,coins:0,angle:0};
+const SAVE_KEY='lesnoy-magnat-save-v1';
+
+function saveGame(){
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify({
+  coins:player.coins,cap:player.cap,speed:player.speed,axe:player.axe,wood:player.wood,
+  cut:trees.map(t=>!!t.cut)
+ }));}catch(e){console.warn('Сохранение недоступно',e);}
+}
+const trees=[],logs=[],particles=[];
+for(let y=120;y<1650;y+=88)for(let x=100;x<1700;x+=88){
+ const seed=((x*73856093)^(y*19349663))>>>0;
+ const chance=(seed%1000)/1000;
+ const ox=(((seed>>>4)%1000)/1000-.5)*25;
+ const oy=(((seed>>>8)%1000)/1000-.5)*25;
+ const height=45+((seed>>>12)%180)/10;
+ if(Math.hypot(x-900,y-930)>260 && chance>.19)trees.push({x:x+ox,y:y+oy,h:height,cut:0});
+}
+try {
+ const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+ if(saved && typeof saved==='object'){
+  player.coins=Math.max(0,Number(saved.coins)||0);
+  player.cap=Math.max(5,Math.min(30,Number(saved.cap)||5));
+  player.speed=Math.max(190,Math.min(390,Number(saved.speed)||190));
+  player.axe=Math.max(1,Math.min(10,Number(saved.axe)||1));
+  player.wood=Math.max(0,Math.min(player.cap,Number(saved.wood)||0));
+  if(Array.isArray(saved.cut)) trees.forEach((t,i)=>{if(saved.cut[i])t.cut=1});
+ }
+} catch(e) { console.warn('Сохранение не удалось прочитать',e); }
+
+const mill={x:1050,y:790,w:210,h:145};
+const road={x:0,y:300,w:1800,h:100};
+let joy={x:0,y:0,active:false,id:null},keys={},last=0,toastTimer=0;
+function screen(x,y){return{x:x-cam.x+W/2,y:y-cam.y+H/2}}
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function polygon(points,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let p of points.slice(1))ctx.lineTo(p[0],p[1]);ctx.closePath();ctx.fill()}
+function drawTree(t){let p={x:t.x,y:t.y};
+ let s=1-t.cut*.8;ctx.save();ctx.translate(p.x,p.y);ctx.scale(s,s);
+ ctx.fillStyle='#77502d';ctx.fillRect(-5,-2,10,26);
+ polygon([[-27,3],[0,-t.h-20],[27,3]],'#16883b');polygon([[-22,-13],[0,-t.h-2],[22,-13]],'#1aa746');polygon([[-15,-30],[0,-t.h+12],[15,-30]],'#25bd4d');
+ polygon([[-27,3],[0,-t.h-20],[-7,-6]],'#087632');ctx.restore();
+}
+function drawMill(){let x=mill.x,y=mill.y;
+ // sawmill building
+ polygon([[x-110,y-20],[x+65,y-20],[x+110,y+25],[x-65,y+25]],'#347bb0');
+ polygon([[x-110,y-20],[x-65,y+25],[x-65,y+105],[x-110,y+58]],'#245b91');
+ polygon([[x-65,y+25],[x+110,y+25],[x+110,y+105],[x-65,y+105]],'#5ba6d8');
+ polygon([[x-92,y-18],[x+58,y-18],[x+91,y+14],[x-60,y+14]],'#8ac8e9');
+ for(let i=0;i<5;i++){ctx.strokeStyle='#4d4d52';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x-68+i*36,y+2,12,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#b8c2c8';ctx.beginPath();ctx.arc(x-68+i*36,y+2,4,0,Math.PI*2);ctx.fill()}
+ rounded(x-52,y+58,104,28,5,'#e3b94a');ctx.fillStyle='#fff0b5';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('ПИЛОРАМА',x,y+77);
+ // wood stack
+ for(let i=0;i<4;i++){rounded(x+118+i*3,y+50+i*3,54,10,3,'#9b5b2b');ctx.fillStyle='#d99550';ctx.fillRect(x+122+i*3,y+51+i*3,46,3)}
+}
+function drawFence(){ctx.strokeStyle='#9a5a25';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(0,road.y+115);ctx.lineTo(1800,road.y+115);ctx.stroke();for(let x=30;x<1800;x+=75){ctx.fillStyle='#b87532';ctx.fillRect(x,road.y+85,8,42)}}
+function drawGround(){ctx.fillStyle='#c9a875';ctx.fillRect(-1000,-1000,3800,3800);
+ // subtle paths
+ ctx.fillStyle='#d9bc8d';ctx.beginPath();ctx.moveTo(700,640);ctx.lineTo(1240,640);ctx.lineTo(1450,1800);ctx.lineTo(550,1800);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#55565a';ctx.fillRect(0,road.y,1800,100);ctx.fillStyle='#f0eee3';ctx.fillRect(0,road.y,1800,8);ctx.fillRect(0,road.y+92,1800,8);
+ for(let x=30;x<1800;x+=80){ctx.fillStyle='#e7e1d1';ctx.fillRect(x,road.y+47,42,5)}
+ drawFence();
+}
+function drawPlayer(){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);
+ // shadow
+ ctx.fillStyle='#57432c55';ctx.beginPath();ctx.ellipse(0,18,22,9,0,0,Math.PI*2);ctx.fill();
+ // legs
+ rounded(-12,3,10,22,4,'#254c54');rounded(3,3,10,22,4,'#254c54');rounded(-14,19,14,7,3,'#713b20');rounded(2,19,14,7,3,'#713b20');
+ // torso
+ polygon([[-14,-19],[13,-19],[17,5],[0,13],[-17,4]],'#f2a52c');rounded(-13,-21,26,13,5,'#19a8a0');
+ // head
+ ctx.fillStyle='#e9a66c';ctx.beginPath();ctx.arc(0,-29,11,0,Math.PI*2);ctx.fill();
+ // helmet
+ ctx.fillStyle='#ffd51c';ctx.beginPath();ctx.arc(0,-34,13,Math.PI,Math.PI*2);ctx.lineTo(14,-31);ctx.lineTo(-14,-31);ctx.fill();
+ ctx.fillStyle='#f6b900';ctx.fillRect(-14,-34,28,5);
+ if(player.wood){for(let i=0;i<Math.min(player.wood,5);i++){ctx.save();ctx.rotate(-.25);rounded(-11+i*3,-58-i*4,24,8,4,'#a85e2d');ctx.restore()}}
+ ctx.restore();
+}
+function draw(){ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(W/2-cam.x,H/2-cam.y);drawGround();drawMill();
+ // draw trees sorted
+ trees.forEach(drawTree);
+ logs.forEach(l=>{ctx.save();ctx.translate(l.x,l.y);ctx.rotate(.45);rounded(-15,-5,30,10,5,'#9a5728');ctx.fillStyle='#e2aa67';ctx.beginPath();ctx.arc(15,0,5,0,Math.PI*2);ctx.fill();ctx.restore()});
+ drawPlayer();ctx.restore();
+ // particles on screen
+ particles.forEach(p=>{let a=screen(p.x,p.y);ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(a.x,a.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
+}
+function near(a,b,d){return Math.hypot(a.x-b.x,a.y-b.y)<d}
+function pop(text){toastEl.textContent=text;toastEl.style.opacity=1;toastTimer=1.1}
+function burst(x,y,color='#ffe78b'){for(let i=0;i<10;i++)particles.push({x,y,vx:(Math.random()-.5)*100,vy:(Math.random()-.5)*100,life:.8,r:2+Math.random()*3,color})}
+function chop(){let t=trees.filter(t=>!t.cut&&near(player,t,65)).sort((a,b)=>Math.hypot(player.x-a.x,player.y-a.y)-Math.hypot(player.x-b.x,player.y-b.y))[0];
+ if(t&&player.wood<player.cap){t.cut=1;player.wood++;burst(t.x,t.y);pop('+1 🪵');updateUI();return}
+ if(near(player,mill,190)&&player.wood>0){let amount=player.wood;player.wood=0;let earned=amount*8;player.coins+=earned;burst(mill.x,mill.y,'#ffe05c');pop('+'+earned+' 💰');updateUI();return}
+ if(player.wood>=player.cap)pop('Рюкзак полон! Отнеси брёвна на пилораму');
+ else pop('Подойди ближе к дереву или пилораме');
+}
+function updateUI(){moneyEl.textContent=player.coins;woodEl.textContent=player.wood+'/'+player.cap;saveGame()}
+function update(dt){
+ let dx=joy.x,dy=joy.y;if(keys.ArrowLeft||keys.a)dx-=1;if(keys.ArrowRight||keys.d)dx+=1;if(keys.ArrowUp||keys.w)dy-=1;if(keys.ArrowDown||keys.s)dy+=1;
+ let len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len}
+ if(len>.05){player.x+=dx*player.speed*dt;player.y+=dy*player.speed*dt;player.angle=Math.atan2(dy,dx)+Math.PI/2}
+ player.x=Math.max(35,Math.min(world.w-35,player.x));player.y=Math.max(390,Math.min(world.h-35,player.y));
+ cam.x+=(player.x-cam.x)*Math.min(1,dt*5);cam.y+=(player.y-cam.y)*Math.min(1,dt*5);
+ particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});for(let i=particles.length-1;i>=0;i--)if(particles[i].life<=0)particles.splice(i,1);
+ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toastEl.style.opacity=0}
+}
+function loop(ts){let dt=Math.min((ts-last)/1000||0,.04);last=ts;update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+const joyEl=document.getElementById('joy'),stick=document.getElementById('stick');
+function joyMove(e){let r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=36,l=Math.hypot(dx,dy);if(l>max){dx=dx/l*max;dy=dy/l*max}joy.x=dx/max;joy.y=dy/max;stick.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)`}
+joyEl.addEventListener('pointerdown',e=>{joy.active=true;joyEl.setPointerCapture(e.pointerId);joyMove(e)});
+joyEl.addEventListener('pointermove',e=>{if(joy.active)joyMove(e)});
+function joyEnd(){joy.active=false;joy.x=joy.y=0;stick.style.transform='translate(-50%,-50%)'}
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+document.getElementById('act').addEventListener('pointerdown',e=>{e.preventDefault();chop()});
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '){e.preventDefault();chop()}});addEventListener('keyup',e=>keys[e.key]=false);
+const modal=document.getElementById('modal');document.getElementById('shop').onclick=()=>modal.style.display='flex';document.getElementById('close').onclick=()=>modal.style.display='none';
+let costs={cap:25,speed:30,axe:35};
+function upgrade(type){let c=costs[type];if(player.coins<c){pop('Не хватает монет 💰');return}player.coins-=c;costs[type]=Math.round(c*1.65);if(type==='cap')player.cap++;if(type==='speed')player.speed+=25;if(type==='axe')player.axe++;document.getElementById(type+'Cost').textContent=costs[type];updateUI();pop('Улучшение куплено! ⭐')}
+['cap','speed','axe'].forEach(t=>document.getElementById(t+'Up').onclick=()=>upgrade(t));
+updateUI();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+ navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('Офлайн-режим пока недоступен',err));
+}
+document.addEventListener('contextmenu',e=>e.preventDefault());
+})();
+</script>
+</body></html>
